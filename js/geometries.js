@@ -12,6 +12,9 @@ export default class GeometryPlane {
     );
 
     this.plane.position.set(this.pos.x,this.pos.y,this.pos.z);
+
+    this.plane.castShadow = true;
+    this.plane.receiveShadow = true;
   }
 
   get Plane() {

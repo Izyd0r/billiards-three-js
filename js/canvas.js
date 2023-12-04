@@ -19,8 +19,7 @@ export default class Canvas {
     this.startAmmo();
 
     this.input();
-
-    this.update();
+    this.update(); // ?
   }
 
   createScene() {
@@ -36,7 +35,9 @@ export default class Canvas {
     );
     this.camera.position.z = 5;
     this.camera.position.y = 10;
-    this.camera.lookAt(new THREE.Vector3(0,0,0));
+    this.camera.lookAt(new THREE.Vector3(0, 0, 0));
+    this.cameraSpeed = 100;
+    this.cameraVelocityX = 0;
   }
 
   createRenderer() {
@@ -89,10 +90,34 @@ export default class Canvas {
 
   createLight() {
     this.light = new THREE.PointLight(0xffffff, 3, 100);
-    this.light.position.set(0,50,0);
+    this.light.position.set(0, 50, 0);
   }
 
-  input() {}
+  input() {
+    document.addEventListener("keydown", (event) => {
+      switch (event.key) {
+        case "ArrowLeft":
+          this.cameraVelocityX = -1;
+          break;
+        case "ArrowRight":
+          this.cameraVelocityX = 1;
+          break;
+        default:
+          break;
+      }
+    });
+
+    document.addEventListener("keyup", (event) => {
+      switch (event.key) {
+        case "ArrowLeft":
+        case "ArrowRight":
+          this.cameraVelocityX = 0;
+          break;
+        default:
+          break;
+      }
+    });
+  }
 
   initScene() {
     this.scene.add(this.cube);
@@ -102,6 +127,8 @@ export default class Canvas {
 
   // Main loop
   update() {
+    this.camera.position.x +=
+      this.cameraSpeed * this.cameraVelocityX * this.clock.getDelta();
     this.cube.rotation.z += 0.01;
     this.cube.rotation.y += 0.02;
     this.renderer.render(this.scene, this.camera);
