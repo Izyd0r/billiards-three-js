@@ -1,25 +1,24 @@
-import Ammo from "./physics/ammo.js";
-import GeometryPlane from "./geometries.js";
+import Ammo from "./lib/ammo/ammo.js";
+import * as Geometries from "./geometries.js";
+import { SceneSubject } from "./SceneSubject.js";
 
-export default class Canvas {
+class SceneManager {
   constructor() {
     this.clock = new THREE.Clock();
 
     this.rigidBodies = [];
+    this.ammoClone = null;
 
     this.createScene();
     this.createCamera();
     this.createRenderer();
-
-    this.createGeometry();
-    this.createLight();
-
-    this.initScene();
-
-    this.startAmmo();
-
-    this.input();
-    this.update(); // ?
+    
+    this.startAmmo().then(() => {
+      this.createGeometry();
+      this.createLight();
+      this.initScene();
+      this.input();
+    });
   }
 
   createScene() {
@@ -46,13 +45,15 @@ export default class Canvas {
     document.body.appendChild(this.renderer.domElement);
   }
 
-  startAmmo() {
-    Ammo().then((Ammo) => {
-      Ammo = Ammo;
-      this.ammoClone = Ammo;
-      this.createAmmo(Ammo);
-    });
+  async startAmmo() {
+    try {
+      this.ammoClone = await Ammo();
+      this.createAmmo(this.ammoClone);
+    } catch (error) {
+      console.error("Error when initializing Ammo.js:", error);
+    }
   }
+
 
   createAmmo(Ammo = this.ammoClone) {
     this.tempTrannnsform = new Ammo.btTransform();
@@ -82,10 +83,17 @@ export default class Canvas {
 
   // Game objects are created here
   createGeometry() {
+    console.log(this.ammoClone);
     var geometry = new THREE.BoxGeometry(1, 1, 1);
     var material = new THREE.MeshBasicMaterial({ color: 0xff0000 });
     this.cube = new THREE.Mesh(geometry, material);
-    this.plane = new GeometryPlane();
+    this.plane = new Geometries.GeometryPlane();
+    this.subject = new SceneSubject(
+      this.scene,
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshBasicMaterial({ color: 0xffff00 })
+    );
+    this.subject.setPosition(new THREE.Vector3(1,4,3));
   }
 
   createLight() {
@@ -94,29 +102,9 @@ export default class Canvas {
   }
 
   input() {
-    document.addEventListener("keydown", (event) => {
-      switch (event.key) {
-        case "ArrowLeft":
-          this.cameraVelocityX = -1;
-          break;
-        case "ArrowRight":
-          this.cameraVelocityX = 1;
-          break;
-        default:
-          break;
-      }
-    });
-
-    document.addEventListener("keyup", (event) => {
-      switch (event.key) {
-        case "ArrowLeft":
-        case "ArrowRight":
-          this.cameraVelocityX = 0;
-          break;
-        default:
-          break;
-      }
-    });
+    this.controls = new THREE.OrbitControls(this.camera);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.1;
   }
 
   initScene() {
@@ -127,10 +115,11 @@ export default class Canvas {
 
   // Main loop
   update() {
-    this.camera.position.x +=
-      this.cameraSpeed * this.cameraVelocityX * this.clock.getDelta();
-    this.cube.rotation.z += 0.01;
-    this.cube.rotation.y += 0.02;
+    //for(let i=0; i<sceneSubjects.length; i++)
+    //  sceneSubjects[i].update();
+
     this.renderer.render(this.scene, this.camera);
   }
 }
+
+export { SceneManager };

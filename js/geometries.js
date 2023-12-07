@@ -1,4 +1,4 @@
-export default class GeometryPlane {
+class GeometryPlane {
   constructor() {
     this.pos = { x: 0, y: -2, z: 0 };
     this.scale = { x: 30, y: 2, z: 30 };
@@ -15,9 +15,13 @@ export default class GeometryPlane {
 
     this.plane.castShadow = true;
     this.plane.receiveShadow = true;
+
+    
   }
 
   get Plane() {
     return this.plane;
   }
 }
+
+export {GeometryPlane};

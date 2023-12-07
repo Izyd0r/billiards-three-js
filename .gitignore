@@ -1,2 +1,2 @@
-/js/three-js/*
-/js/physics/*
+/js/lib/three-js/*
+/js/lib/ammo/*
