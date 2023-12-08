@@ -1,6 +1,5 @@
 import Ammo from "./lib/ammo/ammo.js";
-import * as Geometries from "./geometries.js";
-import { SceneSubject } from "./SceneSubject.js";
+import * as SceneSubjects from "./SceneSubject.js";
 
 class SceneManager {
   constructor() {
@@ -12,7 +11,7 @@ class SceneManager {
     this.createScene();
     this.createCamera();
     this.createRenderer();
-    
+
     this.startAmmo().then(() => {
       this.createGeometry();
       this.createLight();
@@ -56,7 +55,7 @@ class SceneManager {
 
 
   createAmmo(Ammo = this.ammoClone) {
-    this.tempTrannnsform = new Ammo.btTransform();
+    this.tempTransform = new Ammo.btTransform();
     this.setupPhysicWorld(Ammo);
   }
 
@@ -84,20 +83,19 @@ class SceneManager {
   // Game objects are created here
   createGeometry() {
     console.log(this.ammoClone);
-    var geometry = new THREE.BoxGeometry(1, 1, 1);
-    var material = new THREE.MeshBasicMaterial({ color: 0xff0000 });
-    this.cube = new THREE.Mesh(geometry, material);
-    this.plane = new Geometries.GeometryPlane();
-    this.subject = new SceneSubject(
-      this.scene,
-      new THREE.BoxGeometry(1, 1, 1),
-      new THREE.MeshBasicMaterial({ color: 0xffff00 })
-    );
-    this.subject.setPosition(new THREE.Vector3(1,4,3));
+
+    this.plane = new SceneSubjects.Plane(this.scene, this.ammoClone, this.physicsWorld);
+    this.plane1 = new SceneSubjects.Plane(this.scene, this.ammoClone, this.physicsWorld);
+    this.plane1.setPosition(new THREE.Vector3(5,0,5));
+    let x = 0;
+    for(let i = 0; i < 1000; i++) {
+      let ball = new SceneSubjects.Ball(this.scene, this.ammoClone, this.physicsWorld,new THREE.Vector3(-1,x+i+50,-1));
+      this.rigidBodies.push(ball.Mesh);
+    }
   }
 
   createLight() {
-    this.light = new THREE.PointLight(0xffffff, 3, 100);
+    this.light = new THREE.PointLight(0xffffff, 3,100);
     this.light.position.set(0, 50, 0);
   }
 
@@ -108,16 +106,33 @@ class SceneManager {
   }
 
   initScene() {
-    this.scene.add(this.cube);
-    this.scene.add(this.plane.Plane);
     this.scene.add(this.light);
   }
 
   // Main loop
+
+  updatePhysics(delta) {
+    this.physicsWorld.stepSimulation(delta, 10);
+    for (let i = 0; i < this.rigidBodies.length; i++) {
+      let threeObject = this.rigidBodies[i];
+      let ammoObject = threeObject.userData.physicBody; // Poprawione 'physicBody' na 'physicsBody'
+      let ms = ammoObject.getMotionState();
+  
+      if (ms) {
+        ms.getWorldTransform(this.tempTransform);
+        let pos = this.tempTransform.getOrigin(); // Poprawione 'tempTrannnsform' na 'tempTransform'
+        let quat = this.tempTransform.getRotation(); // Poprawione 'tempTrannnsform' na 'tempTransform'
+        threeObject.position.set(pos.x(), pos.y(), pos.z());
+        threeObject.quaternion.set(quat.x(), quat.y(), quat.z(), quat.w());
+      }
+    }
+  }
+
   update() {
     //for(let i=0; i<sceneSubjects.length; i++)
     //  sceneSubjects[i].update();
-
+    this.delta = this.clock.getDelta();
+    if (this.physicsWorld) this.updatePhysics(this.delta);
     this.renderer.render(this.scene, this.camera);
   }
 }
