@@ -1,5 +1,5 @@
 import Ammo from "./lib/ammo/ammo.js";
-import * as SceneSubjects from "./SceneSubject.js";
+import * as GameObjects from "./GameObjects.js";
 
 class SceneManager {
   constructor() {
@@ -53,7 +53,6 @@ class SceneManager {
     }
   }
 
-
   createAmmo(Ammo = this.ammoClone) {
     this.tempTransform = new Ammo.btTransform();
     this.setupPhysicWorld(Ammo);
@@ -84,18 +83,35 @@ class SceneManager {
   createGeometry() {
     console.log(this.ammoClone);
 
-    this.plane = new SceneSubjects.Plane(this.scene, this.ammoClone, this.physicsWorld);
-    this.plane1 = new SceneSubjects.Plane(this.scene, this.ammoClone, this.physicsWorld);
-    this.plane1.setPosition(new THREE.Vector3(5,0,5));
-    let x = 0;
-    for(let i = 0; i < 1000; i++) {
-      let ball = new SceneSubjects.Ball(this.scene, this.ammoClone, this.physicsWorld,new THREE.Vector3(-1,x+i+50,-1));
+    this.plane = new GameObjects.Plane(
+      this.scene,
+      this.ammoClone,
+      this.physicsWorld
+    );
+    this.PhysicsPlane = new GameObjects.PhysicsObject(
+      this.plane,
+      this.ammoClone,
+      this.physicsWorld,
+      new this.ammoClone.btBoxShape(
+        new this.ammoClone.btVector3(
+          this.plane.Scale.x * 0.5,
+          this.plane.Scale.y * 0.5,
+          this.plane.Scale.z * 0.5
+        )
+      ),
+      0
+    );
+
+    
+
+    for(let i = 0; i < 10; i++) {
+      let ball = new GameObjects.Ball(this.scene, this.ammoClone, this.physicsWorld,new THREE.Vector3(-1,i+50,-1));
       this.rigidBodies.push(ball.Mesh);
     }
   }
 
   createLight() {
-    this.light = new THREE.PointLight(0xffffff, 3,100);
+    this.light = new THREE.PointLight(0xffffff, 3, 100);
     this.light.position.set(0, 50, 0);
   }
 
@@ -126,6 +142,7 @@ class SceneManager {
         threeObject.quaternion.set(quat.x(), quat.y(), quat.z(), quat.w());
       }
     }
+    
   }
 
   update() {
