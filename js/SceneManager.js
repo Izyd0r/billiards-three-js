@@ -104,7 +104,7 @@ class SceneManager {
 
     
 
-    for(let i = 0; i < 10; i++) {
+    for(let i = 0; i < 1000; i++) {
       let ball = new GameObjects.Ball(this.scene, this.ammoClone, this.physicsWorld,new THREE.Vector3(-1,i+50,-1));
       this.rigidBodies.push(ball.Mesh);
     }

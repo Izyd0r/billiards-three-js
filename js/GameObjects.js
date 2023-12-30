@@ -4,10 +4,9 @@ class GraphicObject {
     geometry,
     material,
     startingPosition,
-    startingScale,
     startingQuaternion
   ) {
-    this.initialize(startingPosition, startingScale, startingQuaternion);
+    this.initialize(startingPosition, startingQuaternion);
     this.mesh = new THREE.Mesh(geometry, material);
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
@@ -15,9 +14,8 @@ class GraphicObject {
     scene.add(this.mesh);
   }
 
-  initialize(startingPosition, startingScale, startingQuaternion) {
+  initialize(startingPosition, startingQuaternion) {
     this.pos = startingPosition || new THREE.Vector3(0, 0, 0);
-    this.scale = startingScale || new THREE.Vector3(0, 0, 0);
     this.quat = startingQuaternion || new THREE.Quaternion(0, 0, 0, 1);
   }
 
@@ -108,10 +106,11 @@ class PhysicsObject {
   }
 }
 
-class StaticPhysicsObject {
-  constructor()
-  {
-
+class BillBall {
+  constructor(scene,ammo,physicsWorld, texture, startingPosition, startingQuaternion, radius) {
+    this.ObjectTexture = new THREE.TextureLoader().load(texture);
+    this.GraphicObject = new GraphicObject(scene, new THREE.SphereGeometry(radius, 32, 16), new THREE.MeshPhongMaterial({ map: this.ObjectTexture }), startingPosition, startingQuaternion);
+    this.PhysicsObject = new PhysicsObject(this.GraphicObject,ammo,physicsWorld,new ammo.btSphereShape(0.5),1);
   }
 }
 
@@ -146,6 +145,7 @@ class Plane extends GraphicObject {
         this.scale.z * 0.5
       )
     );
+    
     shape.setMargin(0.05);
     shape.calculateLocalInertia(this.mass, localInertia);
 
@@ -200,4 +200,4 @@ class Ball extends GraphicObject {
   }
 }
 
-export { GraphicObject, PhysicsObject, Plane, Ball };
+export { GraphicObject, PhysicsObject, Plane, Ball, BillBall };
