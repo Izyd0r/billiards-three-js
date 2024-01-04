@@ -1,16 +1,9 @@
 class GraphicObject {
-  constructor(
-    scene,
-    geometry,
-    material,
-    startingPosition,
-    startingQuaternion
-  ) {
+  constructor(scene, geometry, material, startingPosition, startingQuaternion) {
     this.initialize(startingPosition, startingQuaternion);
     this.mesh = new THREE.Mesh(geometry, material);
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
-
     scene.add(this.mesh);
   }
 
@@ -34,10 +27,6 @@ class GraphicObject {
     this.mesh.rotation.copy(this.quat);
   }
 
-  setMass(newMass) {
-    this.mass = newMass;
-  }
-
   get Mesh() {
     return this.mesh;
   }
@@ -56,13 +45,7 @@ class GraphicObject {
 }
 
 class PhysicsObject {
-  constructor(
-    graphicObject,
-    ammo,
-    physicsWorld,
-    physicsShape,
-    startingMass
-  ) {
+  constructor(graphicObject, ammo, physicsWorld, physicsShape, startingMass) {
     this.mass = startingMass;
 
     this.transform = new ammo.btTransform();
@@ -106,23 +89,75 @@ class PhysicsObject {
   }
 }
 
-class BillBall {
-  constructor(scene,ammo,physicsWorld, texture, startingPosition, startingQuaternion, radius) {
-    this.ObjectTexture = new THREE.TextureLoader().load(texture);
-    this.GraphicObject = new GraphicObject(scene, new THREE.SphereGeometry(radius, 32, 16), new THREE.MeshPhongMaterial({ map: this.ObjectTexture }), startingPosition, startingQuaternion);
-    this.PhysicsObject = new PhysicsObject(this.GraphicObject,ammo,physicsWorld,new ammo.btSphereShape(0.5),1);
+class GameObject {
+  constructor(
+    scene,
+    ammo,
+    pWorld,
+    geometry,
+    material,
+    pos,
+    quat,
+    pShape,
+    mass,
+    texture = 0
+  ) {
+    if (!texture) this.ObjectTexture = new THREE.TextureLoader().load(texture);
+    this.GraphicObject = new GraphicObject(
+      scene,
+      geometry,
+      material,
+      pos,
+      quat
+    );
+    this.PhysicsObject = new PhysicsObject(
+      this.GraphicObject,
+      ammo,
+      pWorld,
+      pShape,
+      mass
+    );
+  }
+}
+
+class BillBall extends GameObject {
+  constructor(scene, ammo, pWorld, pos, texture) {
+    super(
+      scene,
+      ammo,
+      pWorld,
+      new THREE.SphereGeometry(0.08, 32, 16),
+      new THREE.MeshPhongMaterial({ map: texture }),
+      pos,
+      new THREE.Quaternion(0, 0, Math.PI/3, 1),
+      new ammo.btSphereShape(0.08),
+      1,
+      texture
+    );
+    this.GraphicObject.Mesh.receiveShadow = true;
+    this.GraphicObject.Mesh.castShadow = true;
+  }
+
+  get ObjectTextureContext() {
+    return this.ObjectTexture;
+  }
+
+  get PhysicsObjectContext() {
+    return this.PhysicsObject;
   }
 }
 
 // for testing purpose
 class Plane extends GraphicObject {
   constructor(scene, ammo, physicsWorld) {
-    let geometry = new THREE.BoxGeometry(30, 2, 30);
+    let geometry = new THREE.BoxGeometry(9, 0.1, 4.5);
     let material = new THREE.MeshLambertMaterial({ color: 0x808080 });
     super(scene, geometry, material);
 
     this.pos = new THREE.Vector3(0, 0, 0);
-    this.scale = new THREE.Vector3(30, 2, 30);
+    this.scale = new THREE.Vector3(9, 0.1, 4.5);
+
+    this.mesh.receiveShadow = true;
 
     this.mesh.position.copy(this.pos);
     this.mesh.rotation.copy(this.quat);
@@ -145,7 +180,7 @@ class Plane extends GraphicObject {
         this.scale.z * 0.5
       )
     );
-    
+
     shape.setMargin(0.05);
     shape.calculateLocalInertia(this.mass, localInertia);
 
@@ -200,4 +235,4 @@ class Ball extends GraphicObject {
   }
 }
 
-export { GraphicObject, PhysicsObject, Plane, Ball, BillBall };
+export { GraphicObject, PhysicsObject, Plane, Ball, BillBall, GameObject };
