@@ -1,4 +1,3 @@
-import Ammo from "./lib/ammo/ammo.js";
 import * as GameObjects from "./GameObjects.js";
 
 function shuffleArray(array) {
@@ -9,22 +8,20 @@ function shuffleArray(array) {
 }
 
 class SceneManager {
-  constructor() {
+  constructor(Ammo) {
     this.clock = new THREE.Clock();
 
     this.rigidBodies = [];
-    this.ammoClone = null;
+    this.ammoClone = Ammo;
 
+    this.createAmmo(Ammo)
     this.createScene();
     this.createCamera();
     this.createRenderer();
-
-    this.startAmmo().then(() => {
-      this.createGeometry();
-      this.createLight();
-      this.initScene();
-      this.input();
-    });
+    this.createGeometry();
+    this.createLight();
+    this.initScene();
+    this.input();
   }
 
   createScene() {
@@ -52,16 +49,6 @@ class SceneManager {
     this.renderer.toneMapping = THREE.ReinhardToneMapping;
     this.renderer.setPixelRatio(window.devicePixelRatio);
     document.body.appendChild(this.renderer.domElement);
-  }
-
-  async startAmmo() {
-    try {
-      this.ammoClone = await Ammo();
-      console.log("Ammo.js initialized. Version:",Ammo.VERSION || "Not available");
-      this.createAmmo(this.ammoClone);
-    } catch (error) {
-      console.error("Error when initializing Ammo.js:", error);
-    }
   }
 
   createAmmo(Ammo) {
@@ -185,17 +172,17 @@ class SceneManager {
   }
 
   onMouseUp() {
-    /*if (this.ballBeingDragged) {
-      console.log(this.ballBeingDragged);
-    }*/
-    let moveX = 1;
-    let moveZ = 0;
+    if (this.ballBeingDragged) {
+      let moveX = 1;
+      let moveZ = 0;
+  
+      const force = new this.ammoClone.btVector3(moveX, 0, moveZ);
+      force.op_mul(10);
+  
+      this.CueBall.PhysicsObject.rigibBody.applyCentralImpulse(force);
+      this.ballBeingDragged = null;
+    }
 
-    const force = new this.ammoClone.btVector3(moveX, 0, moveZ);
-    force.op_mul(0.1);
-
-    this.CueBall.PhysicsObject.rigibBody.applyCentralImpulse(force);
-    //this.ballBeingDragged = null;
   }
 
   onMouseDown(event) {
@@ -217,26 +204,28 @@ class SceneManager {
 
   // Main loop
 
-  updatePhysics(delta = this.delta) {
+  updatePhysics(delta) {
+    
     this.physicsWorld.stepSimulation(delta, 10);
     for (let i = 0; i < this.rigidBodies.length; i++) {
       let threeObject = this.rigidBodies[i];
       let ammoObject = threeObject.userData.physicBody;
+      ammoObject.setActivationState(1);
       let ms = ammoObject.getMotionState();
-      
       if (ms) {
         ms.getWorldTransform(this.tempTransform);
         let pos = this.tempTransform.getOrigin();
         let quat = this.tempTransform.getRotation();
         threeObject.position.set(pos.x(), pos.y(), pos.z());
-        threeObject.quaternion.set(quat.x(), quat.y(), quat.z(), quat.w());
+        threeObject.quaternion.set(quat.x(), quat.y(), quat.z(), quat.w()); // tutaj patrzec
       }
     }
   }
 
   update() {
-    this.delta = this.clock.getDelta();
-    if (this.physicsWorld) this.updatePhysics(this.delta);
+    this.controls.update();
+    var delta = this.clock.getDelta();
+    if (this.physicsWorld) this.updatePhysics(delta);
     this.renderer.render(this.scene, this.camera);
   }
 }
