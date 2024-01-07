@@ -84,7 +84,7 @@ class PhysicsObject {
     graphicObject.Mesh.userData.physicBody = this.rBody;
   }
 
-  get rigibBody() {
+  get rigidBody() {
     return this.rBody;
   }
 }
@@ -121,7 +121,9 @@ class GameObject {
 }
 
 class BillBall extends GameObject {
-  constructor(scene, ammo, pWorld, pos, texture) {
+  constructor(scene, ammo, pWorld, pos, texture,whichBall) {
+    let ballRestituation = 1.3;
+    let ballFriction = 0.5;
     super(
       scene,
       ammo,
@@ -129,13 +131,26 @@ class BillBall extends GameObject {
       new THREE.SphereGeometry(0.08, 32, 16),
       new THREE.MeshPhongMaterial({ map: texture }),
       pos,
-      new THREE.Quaternion(0, 0, Math.PI/3, 1),
+      new THREE.Quaternion(0, 0, Math.PI / 3, 1),
       new ammo.btSphereShape(0.08),
-      1,
+      5,
       texture
     );
+    if(whichBall > 8) {
+      this.GraphicObject.Mesh.userData.Stripped = true;
+    } else if (whichBall < 8) {
+      this.GraphicObject.Mesh.userData.Stripped = false;
+    } else if (whichBall == 8){
+      this.GraphicObject.Mesh.userData.Eight = true;
+    } else {
+      this.GraphicObject.Mesh.userData.Cueball = true;
+    }
     this.GraphicObject.Mesh.receiveShadow = true;
     this.GraphicObject.Mesh.castShadow = true;
+    this.PhysicsObject.rigidBody.setRestitution(ballRestituation);
+    this.PhysicsObject.rigidBody.setFriction(ballFriction);
+    this.PhysicsObject.rigidBody.setAngularFactor(new ammo.btVector3(1, 1, 1));
+    this.PhysicsObject.rigidBody.setDamping(0, 0.9);
   }
 
   get ObjectTextureContext() {
@@ -147,92 +162,4 @@ class BillBall extends GameObject {
   }
 }
 
-// for testing purpose
-class Plane extends GraphicObject {
-  constructor(scene, ammo, physicsWorld) {
-    let geometry = new THREE.BoxGeometry(9, 0.1, 4.5);
-    let material = new THREE.MeshLambertMaterial({ color: 0x808080 });
-    super(scene, geometry, material);
-
-    this.pos = new THREE.Vector3(0, 0, 0);
-    this.scale = new THREE.Vector3(9, 0.1, 4.5);
-
-    this.mesh.receiveShadow = true;
-
-    this.mesh.position.copy(this.pos);
-    this.mesh.rotation.copy(this.quat);
-
-    let transform = new ammo.btTransform();
-    transform.setIdentity();
-    transform.setOrigin(new ammo.btVector3(this.pos.x, this.pos.y, this.pos.z));
-    transform.setRotation(
-      new ammo.btQuaternion(this.quat.x, this.quat.y, this.quat.z, this.quat.w)
-    );
-
-    let motionState = new ammo.btDefaultMotionState(transform);
-
-    let localInertia = new ammo.btVector3(0, 0, 0);
-    // make this available for programmer
-    let shape = new ammo.btBoxShape(
-      new ammo.btVector3(
-        this.scale.x * 0.5,
-        this.scale.y * 0.5,
-        this.scale.z * 0.5
-      )
-    );
-
-    shape.setMargin(0.05);
-    shape.calculateLocalInertia(this.mass, localInertia);
-
-    let rigidBodyInfo = new ammo.btRigidBodyConstructionInfo(
-      this.mass,
-      motionState,
-      shape,
-      localInertia
-    );
-    let rBody = new ammo.btRigidBody(rigidBodyInfo);
-
-    physicsWorld.addRigidBody(rBody);
-    //this.mesh.userData.physicBody = rBody;
-  }
-}
-
-// for testing purpose
-class Ball extends GraphicObject {
-  constructor(scene, ammo, physicsWorld, posIn) {
-    let geometry = new THREE.SphereGeometry(0.5, 32, 16);
-    let material = new THREE.MeshPhongMaterial({ color: 0x0000ff });
-    super(scene, geometry, material);
-
-    this.mass = 1;
-    this.mesh.position.set(posIn.x, posIn.y, posIn.z);
-
-    let transform = new ammo.btTransform();
-    transform.setIdentity();
-    transform.setOrigin(new ammo.btVector3(posIn.x, posIn.y, posIn.z));
-    transform.setRotation(
-      new ammo.btQuaternion(this.quat.x, this.quat.y, this.quat.z, this.quat.w)
-    );
-
-    let motionState = new ammo.btDefaultMotionState(transform);
-
-    let localInertia = new ammo.btVector3(0, 0, 0);
-
-    let shape = new ammo.btSphereShape(0.5);
-    shape.setMargin(0.05);
-    shape.calculateLocalInertia(this.mass, localInertia);
-
-    let rigidBodyInfo = new ammo.btRigidBodyConstructionInfo(
-      this.mass,
-      motionState,
-      shape,
-      localInertia
-    );
-    let rBody = new ammo.btRigidBody(rigidBodyInfo);
-
-    physicsWorld.addRigidBody(rBody);
-    this.mesh.userData.physicBody = rBody;
-  }
-}
-
-export { GraphicObject, PhysicsObject, Plane, Ball, BillBall, GameObject };
+export { GraphicObject, PhysicsObject, BillBall, GameObject };

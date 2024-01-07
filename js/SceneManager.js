@@ -12,9 +12,19 @@ class SceneManager {
     this.clock = new THREE.Clock();
 
     this.rigidBodies = [];
+    this.rigidBodiesBalls = [];
     this.ammoClone = Ammo;
 
-    this.createAmmo(Ammo)
+    // game logic
+    this.holes = [];
+    this.playerTurn = true;
+    this.WhichPlayer = 1;
+    this.startClickTime;
+    this.endClickTime;
+    this.playerOneScore = 0;
+    this.PlayerTwoScore = 0;
+
+    this.createAmmo(Ammo);
     this.createScene();
     this.createCamera();
     this.createRenderer();
@@ -22,6 +32,21 @@ class SceneManager {
     this.createLight();
     this.initScene();
     this.input();
+  }
+
+  initScene() {}
+
+  areAllBallsStopped() {
+    for (let i = 0; i < this.rigidBodiesBalls.length; i++) {
+      let ammoObject = this.rigidBodiesBalls[i].userData.physicBody;
+      let linearVelocity = ammoObject.getLinearVelocity();
+      let speed = linearVelocity.length();
+      if (speed > 0.01) {
+        return false;
+      }
+    }
+
+    return true;
   }
 
   createScene() {
@@ -35,15 +60,15 @@ class SceneManager {
       1,
       1000
     );
-    this.camera.position.z = 2;
-    this.camera.position.y = 2;
+    this.camera.position.x = -5;
+    this.camera.position.y = 5;
     this.camera.lookAt(new THREE.Vector3(0, 0, 0));
     this.cameraSpeed = 100;
     this.cameraVelocityX = 0;
   }
 
   createRenderer() {
-    this.renderer = new THREE.WebGLRenderer();
+    this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.toneMapping = THREE.ReinhardToneMapping;
@@ -79,24 +104,236 @@ class SceneManager {
 
   // Game objects are created here
   createGeometry() {
-    console.log(this.ammoClone);
+    var path = "textures/frozen_";
+    var format = ".jpg";
+    var urls = [
+      path + "ft" + format,
+      path + "bk" + format,
+      path + "up" + format,
+      path + "dn" + format,
+      path + "rt" + format,
+      path + "lf" + format,
+    ];
+    var reflectionCube = new THREE.CubeTextureLoader().load(urls);
+    reflectionCube.format = THREE.RGBFormat;
+    this.scene.background = reflectionCube;
 
-    this.plane = new GameObjects.Plane(
+    let clothTexture = new THREE.TextureLoader().load(
+      "../textures/green-cloth.jpg"
+    );
+    this.mainPlane = new GameObjects.GameObject(
       this.scene,
       this.ammoClone,
-      this.physicsWorld
+      this.physicsWorld,
+      new THREE.BoxGeometry(9.1, 0.1, 4.5),
+      new THREE.MeshLambertMaterial({ color: 0x888888, map: clothTexture }),
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Quaternion(0, 0, 0, 1),
+      new this.ammoClone.btBoxShape(
+        new this.ammoClone.btVector3(9 * 0.5, 0.1 * 0.5, 4.5 * 0.5)
+      ),
+      0
     );
-    this.PhysicsPlane = new GameObjects.PhysicsObject(
-      this.plane,
+    this.rigidBodies.push(this.mainPlane.GraphicObject.Mesh);
+
+    let holePosition = [];
+    holePosition.push(4.6, 2.45);
+    holePosition.push(-4.6, 2.45);
+    holePosition.push(0, 2.5);
+
+    holePosition.push(4.6, -2.45);
+    holePosition.push(-4.6, -2.45);
+    holePosition.push(0, -2.5);
+
+    for (let i = 0; i < 12; i += 2) {
+      let hole = new GameObjects.GameObject(
+        this.scene,
+        this.ammoClone,
+        this.physicsWorld,
+        new THREE.RingGeometry(0.2, 0.5, 25),
+        new THREE.MeshLambertMaterial({ color: 0x888888, map: clothTexture }),
+        new THREE.Vector3(holePosition[i], 0.05, holePosition[i + 1]),
+        new THREE.Quaternion(-1, 0, 0, 1),
+        new this.ammoClone.btBoxShape(new this.ammoClone.btVector3(0, 0, 0)),
+        0
+      );
+      this.rigidBodies.push(hole.GraphicObject.Mesh);
+
+      let boxHole = new GameObjects.GraphicObject(
+        this.scene,
+        new THREE.BoxGeometry(0.5, 0.35, 0.35),
+        new THREE.MeshBasicMaterial({
+          color: 0xffffff,
+          opacity: 0.5,
+          transparent: true,
+        }),
+        new THREE.Vector3(holePosition[i], -0.05, holePosition[i + 1]),
+        new THREE.Quaternion(0, 0, 0, 1)
+      );
+      boxHole.Mesh.position.set(holePosition[i], -0.25, holePosition[i + 1]);
+      this.holes.push(boxHole.Mesh);
+    }
+
+    let shortWallPositions = [];
+    shortWallPositions.push(new THREE.Vector3(-0.4, 0.15, -2.7));
+    shortWallPositions.push(new THREE.Vector3(0.4, 0.15, -2.7));
+    shortWallPositions.push(new THREE.Vector3(-4.22, 0.15, -2.7));
+
+    shortWallPositions.push(new THREE.Vector3(-4.95, 0.15, -2.15));
+    shortWallPositions.push(new THREE.Vector3(4.22, 0.15, -2.7));
+    shortWallPositions.push(new THREE.Vector3(4.95, 0.15, -2.15));
+
+    shortWallPositions.push(new THREE.Vector3(-4.22, 0.15, 2.7));
+    shortWallPositions.push(new THREE.Vector3(-4.95, 0.15, 2.15));
+    shortWallPositions.push(new THREE.Vector3(4.22, 0.15, 2.7));
+
+    shortWallPositions.push(new THREE.Vector3(4.95, 0.15, 2.15));
+    shortWallPositions.push(new THREE.Vector3(-0.4, 0.15, 2.7));
+    shortWallPositions.push(new THREE.Vector3(0.4, 0.15, 2.7));
+
+    let shortWallQuaternion = [];
+
+    shortWallQuaternion.push(new THREE.Quaternion(0, Math.PI / 4, 0, 1));
+    shortWallQuaternion.push(new THREE.Quaternion(0, -Math.PI / 4, 0, 1));
+    shortWallQuaternion.push(new THREE.Quaternion(0, 2, 0, 1));
+
+    shortWallQuaternion.push(new THREE.Quaternion(0, 2, 0, 1));
+    shortWallQuaternion.push(new THREE.Quaternion(0, -2, 0, 1));
+    shortWallQuaternion.push(new THREE.Quaternion(0, -2, 0, 1));
+
+    shortWallQuaternion.push(new THREE.Quaternion(0, -2, 0, 1));
+    shortWallQuaternion.push(new THREE.Quaternion(0, -2, 0, 1));
+    shortWallQuaternion.push(new THREE.Quaternion(0, 2, 0, 1));
+
+    shortWallQuaternion.push(new THREE.Quaternion(0, 2, 0, 1));
+    shortWallQuaternion.push(new THREE.Quaternion(0, -Math.PI / 4, 0, 1));
+    shortWallQuaternion.push(new THREE.Quaternion(0, Math.PI / 4, 0, 1));
+
+    for (let i = 0; i < 12; i++) {
+      let shortWall = new GameObjects.GameObject(
+        this.scene,
+        this.ammoClone,
+        this.physicsWorld,
+        new THREE.BoxGeometry(0.75, 0.25, 0.5),
+        new THREE.MeshLambertMaterial({ color: 0x888888, map: clothTexture }),
+        shortWallPositions[i],
+        shortWallQuaternion[i],
+        new this.ammoClone.btBoxShape(
+          new this.ammoClone.btVector3(0.75 * 0.5, 0.25 * 0.5, 0.5 * 0.5)
+        ),
+        0
+      );
+      this.rigidBodies.push(shortWall.GraphicObject.Mesh);
+      shortWall.PhysicsObject.rigidBody.setRestitution(0.5);
+    }
+
+    let mediumWallPosition = [];
+    mediumWallPosition.push(new THREE.Vector3(-2.22, 0.15, -2.5));
+    mediumWallPosition.push(new THREE.Vector3(2.22, 0.15, -2.5));
+    mediumWallPosition.push(new THREE.Vector3(-2.22, 0.15, 2.5));
+    mediumWallPosition.push(new THREE.Vector3(2.22, 0.15, 2.5));
+
+    for (let i = 0; i < 4; i++) {
+      let wall = new GameObjects.GameObject(
+        this.scene,
+        this.ammoClone,
+        this.physicsWorld,
+        new THREE.BoxGeometry(3.95, 0.25, 0.5),
+        new THREE.MeshLambertMaterial({ color: 0x888888, map: clothTexture }),
+        mediumWallPosition[i],
+        new THREE.Quaternion(0, 0, 0, 1),
+        new this.ammoClone.btBoxShape(
+          new this.ammoClone.btVector3(3.95 * 0.5, 0.25 * 0.5, 0.5 * 0.5)
+        ),
+        0
+      );
+      this.rigidBodies.push(wall.GraphicObject.Mesh);
+      wall.PhysicsObject.rigidBody.setRestitution(0.5);
+    }
+
+    let smallMediumWallPosition = [];
+    let smallMediumWallQuaternion = [];
+    smallMediumWallPosition.push(new THREE.Vector3(-4.866, 0.15, -2.8));
+    smallMediumWallPosition.push(new THREE.Vector3(4.866, 0.15, -2.8));
+    smallMediumWallPosition.push(new THREE.Vector3(-4.866, 0.15, 2.8));
+    smallMediumWallPosition.push(new THREE.Vector3(4.866, 0.15, 2.8));
+    smallMediumWallQuaternion.push(new THREE.Quaternion(0, -3, 0, 1));
+    smallMediumWallQuaternion.push(new THREE.Quaternion(0, 3, 0, 1));
+    smallMediumWallQuaternion.push(new THREE.Quaternion(0, 3, 0, 1));
+    smallMediumWallQuaternion.push(new THREE.Quaternion(0, -3, 0, 1));
+
+    for (let i = 0; i < 4; i++) {
+      let tablewall = new GameObjects.GameObject(
+        this.scene,
+        this.ammoClone,
+        this.physicsWorld,
+        new THREE.BoxGeometry(1.415, 0.25, 0.5),
+        new THREE.MeshLambertMaterial({ color: 0x888888, map: clothTexture }),
+        smallMediumWallPosition[i],
+        smallMediumWallQuaternion[i],
+        new this.ammoClone.btBoxShape(
+          new this.ammoClone.btVector3(0.75 * 0.5, 0.25 * 0.5, 0.5 * 0.5)
+        ),
+        0
+      );
+      this.rigidBodies.push(tablewall.GraphicObject.Mesh);
+      tablewall.PhysicsObject.rigidBody.setRestitution(0.5);
+    }
+
+    let longWallPosition = [];
+    longWallPosition.push(new THREE.Vector3(0, 0.15, -2.87));
+    longWallPosition.push(new THREE.Vector3(0, 0.15, 2.87));
+    let anotherLongWallPosition = [];
+    anotherLongWallPosition.push(new THREE.Vector3(-4.775, 0.15, 0));
+    anotherLongWallPosition.push(new THREE.Vector3(4.775, 0.15, 0));
+
+    for (let i = 0; i < 2; i++) {
+      let wall = new GameObjects.GameObject(
+        this.scene,
+        this.ammoClone,
+        this.physicsWorld,
+        new THREE.BoxGeometry(1.1, 0.25, 0.5),
+        new THREE.MeshLambertMaterial({ color: 0x888888, map: clothTexture }),
+        longWallPosition[i],
+        new THREE.Quaternion(0, 0, 0, 1),
+        new this.ammoClone.btBoxShape(
+          new this.ammoClone.btVector3(0.75 * 0.5, 0.25 * 0.5, 0.5 * 0.5)
+        ),
+        0
+      );
+      this.rigidBodies.push(wall.GraphicObject.Mesh);
+
+      let anotherWall = new GameObjects.GameObject(
+        this.scene,
+        this.ammoClone,
+        this.physicsWorld,
+        new THREE.BoxGeometry(0.5, 0.25, 3.995),
+        new THREE.MeshLambertMaterial({ color: 0x888888, map: clothTexture }),
+        anotherLongWallPosition[i],
+        new THREE.Quaternion(0, 0, 0, 1),
+        new this.ammoClone.btBoxShape(
+          new this.ammoClone.btVector3(0.5 * 0.5, 0.25 * 0.5, 3.95 * 0.5)
+        ),
+        0
+      );
+      this.rigidBodies.push(anotherWall.GraphicObject.Mesh);
+      anotherWall.PhysicsObject.rigidBody.setRestitution(0.5);
+      wall.PhysicsObject.rigidBody.setRestitution(0.5);
+    }
+
+    this.logicPlane = new GameObjects.GameObject(
+      this.scene,
       this.ammoClone,
       this.physicsWorld,
-      new this.ammoClone.btBoxShape(
-        new this.ammoClone.btVector3(
-          this.plane.Scale.x * 0.5,
-          this.plane.Scale.y * 0.5,
-          this.plane.Scale.z * 0.5
-        )
-      ),
+      new THREE.BoxGeometry(1000, 0.1, 1000),
+      new THREE.MeshLambertMaterial({
+        color: 0x888888,
+        opacity: 0,
+        transparent: true,
+      }),
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Quaternion(0, 0, 0, 1),
+      new this.ammoClone.btStaticPlaneShape(new Ammo.btVector3(0, 1, 0), -1),
       0
     );
 
@@ -107,10 +344,15 @@ class SceneManager {
       this.scene,
       this.ammoClone,
       this.physicsWorld,
-      new THREE.Vector3(0, 0.6, 0),
+      new THREE.Vector3(0, 1, 0),
       cueballTexture
     );
+    this.CueBall.PhysicsObject.rigidBody.setMassProps(
+      9,
+      new this.ammoClone.btVector3(0, 0, 0)
+    );
     this.rigidBodies.push(this.CueBall.GraphicObject.Mesh);
+    this.rigidBodiesBalls.push(this.CueBall.GraphicObject.Mesh);
 
     var firstRange = Array.from({ length: 7 }, (_, index) => index + 1);
     var secondRange = Array.from({ length: 7 }, (_, index) => index + 9);
@@ -129,18 +371,95 @@ class SceneManager {
         var ballTexture = new THREE.TextureLoader().load(
           "../textures/Ball" + combinedArray[ballNumber] + ".jpg"
         );
-        let balls = new GameObjects.BillBall(
+        let ball = new GameObjects.BillBall(
           this.scene,
           this.ammoClone,
           this.physicsWorld,
-          new THREE.Vector3(x, 0.6, z),
-          ballTexture
+          new THREE.Vector3(x, 1, z),
+          ballTexture,
+          combinedArray[ballNumber]
         );
-        this.rigidBodies.push(balls.GraphicObject.Mesh);
+        this.rigidBodies.push(ball.GraphicObject.Mesh);
+        this.rigidBodiesBalls.push(ball.GraphicObject.Mesh);
+
         ballNumber++;
       }
       numberOfBallInRow += 1;
     }
+
+    // visual effects / arrow
+    let arrowGeometry = new THREE.BufferGeometry();
+    let vertices = new Float32Array([0.25, 0, 0.04, 0.4, 0, 0, 0.25, 0, -0.04]);
+    arrowGeometry.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(vertices, 3)
+    );
+    this.arrowMaterial = new THREE.MeshBasicMaterial({
+      color: 0x0000ff,
+      side: THREE.DoubleSide,
+    });
+    this.arrowMesh = new THREE.Mesh(arrowGeometry, this.arrowMaterial);
+    this.scene.add(this.arrowMesh);
+
+    let meterGeometry = new THREE.BufferGeometry();
+    let meterVertices = new Float32Array([
+      -0.15, 0, -0.05, -0.15, 0, 0.05, -0.2, 0, 0.05,
+
+      -0.2, 0, 0.05, -0.2, 0, -0.05, -0.15, 0, -0.05,
+    ]);
+
+    meterGeometry.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(meterVertices, 3)
+    );
+    let basicMeter = new THREE.MeshBasicMaterial({
+      color: 0x00ff00,
+      side: THREE.DoubleSide,
+    });
+    this.speedBarOne = new THREE.Mesh(meterGeometry, basicMeter);
+
+    let meterGeometryTwo = new THREE.BufferGeometry();
+    let meterVerticesTwo = new Float32Array([
+      -0.25, 0, -0.1, -0.25, 0, 0.1, -0.3, 0, 0.1,
+
+      -0.3, 0, 0.1, -0.3, 0, -0.1, -0.25, 0, -0.1,
+    ]);
+
+    meterGeometryTwo.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(meterVerticesTwo, 3)
+    );
+    let basicMeterTwo = new THREE.MeshBasicMaterial({
+      color: 0xffff00,
+      side: THREE.DoubleSide,
+    });
+    this.speedBarTwo = new THREE.Mesh(meterGeometryTwo, basicMeterTwo);
+
+    let meterGeometryThree = new THREE.BufferGeometry();
+    let meterVerticesThree = new Float32Array([
+      -0.35, 0, -0.15, -0.35, 0, 0.15, -0.4, 0, 0.15,
+
+      -0.4, 0, 0.15, -0.4, 0, -0.15, -0.35, 0, -0.15,
+    ]);
+
+    meterGeometryThree.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(meterVerticesThree, 3)
+    );
+    let basicMeterThree = new THREE.MeshBasicMaterial({
+      color: 0xff0000,
+      side: THREE.DoubleSide,
+    });
+    this.speedBarThree = new THREE.Mesh(meterGeometryThree, basicMeterThree);
+
+    this.meterGroup = new THREE.Group();
+    this.meterGroup.add(this.speedBarOne);
+    this.meterGroup.add(this.speedBarTwo);
+    this.meterGroup.add(this.speedBarThree);
+    this.scene.add(this.meterGroup);
+    this.speedBarOne.visible = false;
+    this.speedBarTwo.visible = false;
+    this.speedBarThree.visible = false;
   }
 
   createLight() {
@@ -157,7 +476,10 @@ class SceneManager {
   }
 
   input() {
-    this.controls = new THREE.OrbitControls(this.camera,this.renderer.domElement);
+    this.controls = new THREE.OrbitControls(
+      this.camera,
+      this.renderer.domElement
+    );
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.1;
     this.controls.rotateSpeed = 0.1;
@@ -169,43 +491,133 @@ class SceneManager {
 
     document.addEventListener("mousedown", this.onMouseDown.bind(this));
     document.addEventListener("mouseup", this.onMouseUp.bind(this));
+    document.addEventListener("mousemove", this.onMouseMove.bind(this));
+
+    this.animationMangeer = new AnimationManager(
+      this.speedBarOne,
+      this.speedBarTwo,
+      this.speedBarThree
+    );
   }
 
-  onMouseUp() {
-    if (this.ballBeingDragged) {
-      let moveX = 1;
-      let moveZ = 0;
-  
-      const force = new this.ammoClone.btVector3(moveX, 0, moveZ);
-      force.op_mul(10);
-  
-      this.CueBall.PhysicsObject.rigibBody.applyCentralImpulse(force);
-      this.ballBeingDragged = null;
+  onMouseMove(event) {
+    if (this.playerTurn) {
+      this.point.x = (event.clientX / window.innerWidth) * 2 - 1;
+      this.point.y = -(event.clientY / window.innerHeight) * 2 + 1;
+      this.raycaster.setFromCamera(this.point, this.camera);
+
+      let intersects = this.raycaster.intersectObject(
+        this.logicPlane.GraphicObject.Mesh
+      );
+
+      if (intersects.length > 0) {
+        let intersectionPoint = intersects[0].point;
+        let direction = new THREE.Vector3()
+          .subVectors(
+            intersectionPoint,
+            this.CueBall.GraphicObject.Mesh.position
+          )
+          .normalize();
+        let angle = Math.atan2(direction.x, direction.z) - Math.PI / 2;
+        this.arrowMesh.rotation.y = angle;
+        this.meterGroup.rotation.y = angle;
+      }
+    }
+  }
+
+  onMouseUp(event) {
+    this.animationMangeer.stopAnimation();
+    this.speedBarOne.visible = false;
+    this.speedBarTwo.visible = false;
+    this.speedBarThree.visible = false;
+
+    this.endClickTime = new Date().getTime();
+    const duration = this.endClickTime - this.startClickTime;
+    if (duration <= 1000) {
+      this.power = 15;
+    } else if (duration > 1000 && duration <= 2000) {
+      this.power = 30;
+    } else {
+      this.power = 60;
     }
 
+    if (this.playerTurn && event.button === 0) {
+      this.point.x = (event.clientX / window.innerWidth) * 2 - 1;
+      this.point.y = -(event.clientY / window.innerHeight) * 2 + 1;
+      this.raycaster.setFromCamera(this.point, this.camera);
+
+      const intersects = this.raycaster.intersectObject(
+        this.logicPlane.GraphicObject.Mesh
+      );
+
+      if (intersects.length > 0) {
+        const intersectionPoint = intersects[0].point;
+        const direction = new THREE.Vector3()
+          .subVectors(
+            intersectionPoint,
+            this.CueBall.GraphicObject.Mesh.position
+          )
+          .normalize();
+        const force = new this.ammoClone.btVector3(direction.x, 0, direction.z);
+        force.op_mul(this.power);
+
+        this.CueBall.PhysicsObject.rigidBody.applyCentralImpulse(force);
+      }
+    }
+
+    if (this.playerTurn && event.button === 0) {
+      if (this.WhichPlayer === 1) {
+        this.arrowMaterial.color.set(0xff0000);
+        this.WhichPlayer = 2;
+      } else {
+        this.arrowMaterial.color.set(0x0000ff);
+        this.WhichPlayer = 1;
+      }
+    }
   }
 
   onMouseDown(event) {
-    this.point.x = (event.clientX / window.innerWidth) * 2 - 1;
-    this.point.y = -(event.clientY / window.innerHeight) * 2 + 1;
-    this.raycaster.setFromCamera(this.point, this.camera);
-
-    const intersects = this.raycaster.intersectObject(
-      this.CueBall.GraphicObject.Mesh,false
-    );
-
-    if (intersects.length > 0) {
-      const selectedBall = intersects[0].object;
-      this.ballBeingDragged = selectedBall;
+    this.startClickTime = new Date().getTime();
+    if (this.playerTurn && event.button === 0) {
+      this.animationMangeer.runLoop();
     }
   }
 
-  initScene() {}
+  checkCollision() {
+    for (let i = 0; i < this.holes.length; i++) {
+      for (let j = 0; j < this.rigidBodiesBalls.length; j++) {
+        let holesBoundingBox = new THREE.Box3().setFromObject(this.holes[i]);
+        let ballBoundingBox = new THREE.Box3().setFromObject(
+          this.rigidBodiesBalls[j]
+        );
+        let collisionDetectedForNormalBalls =
+          holesBoundingBox.intersectsBox(ballBoundingBox);
+        if (collisionDetectedForNormalBalls) {
+          console.log(this.rigidBodiesBalls[j]);
+          
+          if(this.rigidBodiesBalls[j].userData.Stripped === true && this.WhichPlayer === 1) {
+            this.playerOneScore++;
+            console.log(this.playerOneScore);
+          } else if(this.rigidBodiesBalls[j].userData.Stripped === false && this.WhichPlayer === 2) {
+            this.playerTwoScore++;
+            console.log(this.playerTwoScore);
+          }
 
-  // Main loop
+          if(this.rigidBodiesBalls[j].userData.Eight === true) {
+            if(this.playerOneScore < 8 || this.playerTwoScore < 8) {
+              // GAME OVER SCREEN
+            } else {
+              // this.WhichPlayer WINS !!!!
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Main loops
 
   updatePhysics(delta) {
-    
     this.physicsWorld.stepSimulation(delta, 10);
     for (let i = 0; i < this.rigidBodies.length; i++) {
       let threeObject = this.rigidBodies[i];
@@ -217,12 +629,47 @@ class SceneManager {
         let pos = this.tempTransform.getOrigin();
         let quat = this.tempTransform.getRotation();
         threeObject.position.set(pos.x(), pos.y(), pos.z());
-        threeObject.quaternion.set(quat.x(), quat.y(), quat.z(), quat.w()); // tutaj patrzec
+        threeObject.quaternion.set(quat.x(), quat.y(), quat.z(), quat.w());
+
+        //
+        if (threeObject.userData.Cueball === true) {
+          let ballPosition = threeObject.position;
+          if (ballPosition.y < 0.1) {
+            threeObject.position.set(0, 0.2, 0);
+            let transform = new this.ammoClone.btTransform();
+            transform.setIdentity();
+            transform.setOrigin(new this.ammoClone.btVector3(0, 0.2, 0));
+            ammoObject.setWorldTransform(transform);
+          }
+        }
       }
     }
   }
 
   update() {
+    // gamelogic
+    if (this.areAllBallsStopped()) {
+      this.playerTurn = true;
+      this.arrowMesh.visible = true;
+    } else {
+      this.playerTurn = false;
+      this.arrowMesh.visible = false;
+    }
+
+    this.meterGroup.position.set(
+      this.CueBall.GraphicObject.Mesh.position.x,
+      0.2,
+      this.CueBall.GraphicObject.Mesh.position.z
+    );
+    this.arrowMesh.position.set(
+      this.CueBall.GraphicObject.Mesh.position.x,
+      0.2,
+      this.CueBall.GraphicObject.Mesh.position.z
+    );
+
+    this.checkCollision();
+    //
+
     this.controls.update();
     var delta = this.clock.getDelta();
     if (this.physicsWorld) this.updatePhysics(delta);
