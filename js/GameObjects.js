@@ -122,7 +122,7 @@ class GameObject {
 
 class BillBall extends GameObject {
   constructor(scene, ammo, pWorld, pos, texture,whichBall) {
-    let ballRestituation = 1.3;
+    let ballRestituation = 1.2;
     let ballFriction = 0.5;
     super(
       scene,

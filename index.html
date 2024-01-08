@@ -1,28 +1,98 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="X-UA-Compatible" content="ie=edge" />
     <title>WebGL</title>
     <style>
         body {
             margin: 0;
+            overflow: hidden; /* Zapobiega przewijaniu strony, jeśli canvas jest większy */
+        }
+
+        #infoContainer {
+            display: flex;
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            width: 100%;
+        }
+
+        #infoPlayerOne,
+        #infoPlayerTwo {
+            flex: 2;
+            text-align: center;
+            font-family: "Comic Sans MS", "Comic Sans";
+            font-size: 30px;
+            color: white;
+        }
+
+        #infoPlayerOne h4,
+        #infoPlayerTwo h4 {
+            margin: 0;
+        }
+
+        #win{
+            width: 500px;
+            height: 500px;
+            background-color: rgba(52, 152, 219, 0.7);
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%); 
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 18px;
+            visibility: hidden;
+        }
+
+        #gameOver {
+            width: 500px;
+            height: 500px;
+            background-color: rgba(52, 152, 219, 0.7); 
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%); 
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 18px;
+            visibility: hidden;
+        }
+
+
+        #canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
         }
     </style>
 </head>
 
 <body>
+    <div id="infoContainer">
+        <div id="infoPlayerOne">Player One Score: <h4 id="playerOneScore"></h1></div>
+        <div id="infoPlayerTwo">Player Two Score: <h4 id="playerTwoScore"></h1></div>
+    </div>
+    <div id="gameOver">
+        GAME OVER
+    </div>
+    <div id="win">
+        Player <span id="playerName"></span> wins
+    </div>
     <div id="canvas"></div>
     <script src="js/lib/three-js/three.js"></script>
     <script src="js/lib/three-js/OrbitControls.js"></script>
-    <script src="js/lib/three-js/ParametricGeometries.js"></script> <!-- change these scripts into modules -->
+    <script src="js/lib/three-js/ParametricGeometries.js"></script>
     <script src="js/lib/ammo/ammo.js"></script>
     <script src="js/animationManager.js" defer></script>
     <script type="module" src="js/GameObjects.js" defer></script>
     <script type="module" src="js/SceneManager.js" defer></script>
     <script type="module" src="js/main.js" defer></script>
 </body>
-
 </html>
