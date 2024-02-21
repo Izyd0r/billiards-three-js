@@ -33,10 +33,10 @@
             margin: 0;
         }
 
-        #win{
+        #gameInfo{
             width: 500px;
             height: 500px;
-            background-color: rgba(52, 152, 219, 0.7);
+            background-color: #555555;
             position: absolute;
             top: 50%;
             left: 50%;
@@ -47,24 +47,27 @@
             color: white;
             font-size: 18px;
             visibility: hidden;
+            border-radius: 8px;
         }
 
-        #gameOver {
-            width: 500px;
-            height: 500px;
-            background-color: rgba(52, 152, 219, 0.7); 
+        #button1:hover {
             position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%); 
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            font-size: 18px;
-            visibility: hidden;
+            background-color: #747474;
+            color: black;
+            border: 2px solid #747474;
         }
 
+        #button1 {
+            text-align: center;
+            font-family: "Comic Sans MS", "Comic Sans";
+            font-size: 30px;
+            position: absolute;
+            background-color: #e7e7e7;
+            color: black;
+            border: 2px solid #e7e7e7;
+            top: 80%;
+            border-radius: 12px;
+        }
 
         #canvas {
             position: absolute;
@@ -76,14 +79,13 @@
 
 <body>
     <div id="infoContainer">
-        <div id="infoPlayerOne">Player One Score: <h4 id="playerOneScore"></h1></div>
-        <div id="infoPlayerTwo">Player Two Score: <h4 id="playerTwoScore"></h1></div>
+        <div id="infoPlayerOne">Player Red Score: <h4 id="playerOneScore"></h1></div>
+        <div id="infoPlayerTwo">Player Blue Score: <h4 id="playerTwoScore"></h1></div>
     </div>
-    <div id="gameOver">
-        GAME OVER
-    </div>
-    <div id="win">
-        Player <span id="playerName"></span> wins
+    <div id="gameInfo">
+        <span id="gameText"></span>
+        <br>
+        <br><button id="button1">START</button>
     </div>
     <div id="canvas"></div>
     <script src="js/lib/three-js/three.js"></script>

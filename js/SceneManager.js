@@ -7,17 +7,42 @@ function shuffleArray(array) {
   }
 }
 
+/*
+function mapujCzasNaCyklicznyCiag(czas) {
+  console.log(czas);
+  const cyklicznyCiag = [15, 30, 55];
+  let indeks = Math.max(Math.floor(czas / 1000) , 0);
+
+
+  if(indeks%6 > 2) {
+    indeks = (2-(indeks%3))%3
+    console.log(indeks);
+  } else {
+    indeks%= cyklicznyCiag.length;
+    console.log(indeks);
+  }
+
+  return cyklicznyCiag[indeks];
+}
+*/
+
 class SceneManager {
   constructor(Ammo) {
+    const button1 = document.getElementById("button1");
+    button1.addEventListener("click", this.startGame.bind(this));
+
     this.clock = new THREE.Clock();
 
     this.rigidBodies = [];
     this.rigidBodiesBalls = [];
     this.ammoClone = Ammo;
 
+    this.isGameRunning = false;
+
     // game logic
     this.holes = [];
     this.playerTurn = true;
+    this.noCueBallDragged = true;
     this.WhichPlayer = 1;
     this.startClickTime;
     this.endClickTime;
@@ -25,10 +50,12 @@ class SceneManager {
     this.playerTwoScore = 0;
     this.zforBallsOne = 1.6;
     this.zforBallsTwo = 1.6;
+    this.pocketedCueBall = false;
     this.hasPlayerTurnChanged = false;
     this.playerOnePocketedWrongBalls = 0;
     this.playerTwoPocketedWrongBalls = 0;
     this.flagforcheck = true;
+    this.newPositionForCueballSet = false;
 
     this.contentScorePlayerOne = document.getElementById("playerOneScore");
     this.contentScorePlayerTwo = document.getElementById("playerTwoScore");
@@ -41,6 +68,16 @@ class SceneManager {
     this.createLight();
     this.initScene();
     this.input();
+  }
+
+  startGame() {
+    this.isGameRunning = true;
+    document.getElementById("gameInfo").style.visibility = "hidden";
+    document.getElementById("gameText").textContent = "Zasady gry";
+  }
+
+  get isRunning() {
+    return this.isGameRunning;
   }
 
   initScene() {
@@ -106,15 +143,8 @@ class SceneManager {
       collisionConfiguration
     );
     this.physicsWorld.setGravity(new Ammo.btVector3(0, -9.8, 0));
-    console.log("physics world initialized");
   }
 
-  // getters
-  get ammoContext() {
-    return this.ammoClone;
-  }
-
-  // Game objects are created here
   createGeometry() {
     var path = "textures/frozen_";
     var format = ".jpg";
@@ -148,6 +178,23 @@ class SceneManager {
       0
     );
     this.rigidBodies.push(this.mainPlane.GraphicObject.Mesh);
+
+    let woodTexture = new THREE.TextureLoader().load(
+      "../textures/wood.jpg"
+    );
+    let legPositions = [[4,1.8],[4,-1.8],[-4,-1.8],[-4,1.8]];
+    for(let i = 0; i < 4; i++) {
+      let leg = new GameObjects.GraphicObject(
+        this.scene,
+        new THREE.CylinderGeometry(0.25,0.15,4,6),
+        new THREE.MeshLambertMaterial({
+          color: 0x888888, map: woodTexture
+        }),
+        new THREE.Vector3(legPositions[i][0],0,legPositions[i][1]),
+        new THREE.Quaternion(0, 0, 0, 1)
+      );
+      leg.setPosition(new THREE.Vector3(legPositions[i][0],-2,legPositions[i][1]));
+    }
 
     this.roof = new GameObjects.GameObject(
       this.scene,
@@ -185,7 +232,7 @@ class SceneManager {
         this.physicsWorld,
         new THREE.RingGeometry(0.2, 0.5, 25),
         new THREE.MeshLambertMaterial({ color: 0x888888, map: clothTexture }),
-        new THREE.Vector3(holePosition[i], 0.05, holePosition[i + 1]),
+        new THREE.Vector3(holePosition[i], 0.049, holePosition[i + 1]),
         new THREE.Quaternion(-1, 0, 0, 1),
         new this.ammoClone.btBoxShape(new this.ammoClone.btVector3(0, 0, 0)),
         0
@@ -198,9 +245,9 @@ class SceneManager {
         new THREE.MeshBasicMaterial({
           color: 0xffffff,
           opacity: 0.5,
-          transparent: true,
+          visible: false,
         }),
-        new THREE.Vector3(holePosition[i], -0.05, holePosition[i + 1]),
+        new THREE.Vector3(holePosition[i], -0.059, holePosition[i + 1]),
         new THREE.Quaternion(0, 0, 0, 1)
       );
       boxHole.Mesh.position.set(holePosition[i], -0.25, holePosition[i + 1]);
@@ -208,21 +255,21 @@ class SceneManager {
     }
 
     let shortWallPositions = [];
-    shortWallPositions.push(new THREE.Vector3(-0.4, 0.15, -2.7));
-    shortWallPositions.push(new THREE.Vector3(0.4, 0.15, -2.7));
-    shortWallPositions.push(new THREE.Vector3(-4.22, 0.15, -2.7));
+    shortWallPositions.push(new THREE.Vector3(-0.4, 0.1499, -2.7));
+    shortWallPositions.push(new THREE.Vector3(0.4, 0.1499, -2.7));
+    shortWallPositions.push(new THREE.Vector3(-4.22, 0.1499, -2.7));
 
-    shortWallPositions.push(new THREE.Vector3(-4.95, 0.15, -2.15));
-    shortWallPositions.push(new THREE.Vector3(4.22, 0.15, -2.7));
-    shortWallPositions.push(new THREE.Vector3(4.95, 0.15, -2.15));
+    shortWallPositions.push(new THREE.Vector3(-4.95, 0.1499, -2.15));
+    shortWallPositions.push(new THREE.Vector3(4.22, 0.1499, -2.7));
+    shortWallPositions.push(new THREE.Vector3(4.95, 0.1499, -2.15));
 
-    shortWallPositions.push(new THREE.Vector3(-4.22, 0.15, 2.7));
-    shortWallPositions.push(new THREE.Vector3(-4.95, 0.15, 2.15));
-    shortWallPositions.push(new THREE.Vector3(4.22, 0.15, 2.7));
+    shortWallPositions.push(new THREE.Vector3(-4.22, 0.1499, 2.7));
+    shortWallPositions.push(new THREE.Vector3(-4.95, 0.1499, 2.15));
+    shortWallPositions.push(new THREE.Vector3(4.22, 0.1499, 2.7));
 
-    shortWallPositions.push(new THREE.Vector3(4.95, 0.15, 2.15));
-    shortWallPositions.push(new THREE.Vector3(-0.4, 0.15, 2.7));
-    shortWallPositions.push(new THREE.Vector3(0.4, 0.15, 2.7));
+    shortWallPositions.push(new THREE.Vector3(4.95, 0.1499, 2.15));
+    shortWallPositions.push(new THREE.Vector3(-0.4, 0.1499, 2.7));
+    shortWallPositions.push(new THREE.Vector3(0.4, 0.1499, 2.7));
 
     let shortWallQuaternion = [];
 
@@ -261,10 +308,10 @@ class SceneManager {
     }
 
     let mediumWallPosition = [];
-    mediumWallPosition.push(new THREE.Vector3(-2.22, 0.15, -2.5));
-    mediumWallPosition.push(new THREE.Vector3(2.22, 0.15, -2.5));
-    mediumWallPosition.push(new THREE.Vector3(-2.22, 0.15, 2.5));
-    mediumWallPosition.push(new THREE.Vector3(2.22, 0.15, 2.5));
+    mediumWallPosition.push(new THREE.Vector3(-2.22, 0.1498, -2.5));
+    mediumWallPosition.push(new THREE.Vector3(2.22, 0.1498, -2.5));
+    mediumWallPosition.push(new THREE.Vector3(-2.22, 0.1498, 2.5));
+    mediumWallPosition.push(new THREE.Vector3(2.22, 0.1498, 2.5));
 
     for (let i = 0; i < 4; i++) {
       let wall = new GameObjects.GameObject(
@@ -414,7 +461,6 @@ class SceneManager {
         );
         this.rigidBodies.push(ball.GraphicObject.Mesh);
         this.rigidBodiesBalls.push(ball.GraphicObject.Mesh);
-
         ballNumber++;
       }
       numberOfBallInRow += 1;
@@ -432,7 +478,15 @@ class SceneManager {
       side: THREE.DoubleSide,
     });
     this.arrowMesh = new THREE.Mesh(arrowGeometry, this.arrowMaterial);
+
+    const geometry = new THREE.ConeGeometry( 0.1, 0.25, 3 ); 
+    const material = new THREE.MeshBasicMaterial( {color: 0xff0000} );
+    this.arrowMeshCueBall = new THREE.Mesh(geometry, material);
+    this.arrowMeshCueBall.rotation.z = Math.PI;
+    this.arrowMeshCueBall.position.y = 0.5;
+    this.arrowMeshCueBall.visible = false;
     this.scene.add(this.arrowMesh);
+    this.scene.add(this.arrowMeshCueBall);
 
     let meterGeometry = new THREE.BufferGeometry();
     let meterVertices = new Float32Array([
@@ -485,6 +539,8 @@ class SceneManager {
     });
     this.speedBarThree = new THREE.Mesh(meterGeometryThree, basicMeterThree);
 
+
+
     this.meterGroup = new THREE.Group();
     this.meterGroup.add(this.speedBarOne);
     this.meterGroup.add(this.speedBarTwo);
@@ -504,8 +560,8 @@ class SceneManager {
     light.shadow.mapSize.height = 512;
     light.shadow.camera.near = 0.5;
     light.shadow.camera.far = 500;
-    const light1 = new THREE.HemisphereLight(0xffffbb, 0x080820, 1);
-    this.scene.add(light1);
+    const hemilight = new THREE.HemisphereLight(0xffffbb, 0x080820, 1.5);
+    this.scene.add(hemilight);
   }
 
   input() {
@@ -556,55 +612,95 @@ class SceneManager {
         this.meterGroup.rotation.y = angle;
       }
     }
-  }
-
-  onMouseUp(event) {
-    if (event.button === 0) this.animationMangeer.stopAnimation();
-    this.speedBarOne.visible = false;
-    this.speedBarTwo.visible = false;
-    this.speedBarThree.visible = false;
-
-    this.endClickTime = new Date().getTime();
-    const duration = this.endClickTime - this.startClickTime;
-    if (duration <= 1000) {
-      this.power = 15;
-    } else if (duration > 1000 && duration <= 2000) {
-      this.power = 30;
-    } else {
-      this.power = 55;
-    }
-
-    if (this.playerTurn && event.button === 0) {
-      this.hasPlayerTurnChanged = true;
+    if(!this.noCueBallDragged) {
       this.point.x = (event.clientX / window.innerWidth) * 2 - 1;
       this.point.y = -(event.clientY / window.innerHeight) * 2 + 1;
       this.raycaster.setFromCamera(this.point, this.camera);
 
-      const intersects = this.raycaster.intersectObject(
-        this.logicPlane.GraphicObject.Mesh
+      let intersects = this.raycaster.intersectObject(
+        this.mainPlane.GraphicObject.Mesh
       );
 
       if (intersects.length > 0) {
-        const intersectionPoint = intersects[0].point;
-        const direction = new THREE.Vector3()
-          .subVectors(
-            intersectionPoint,
-            this.CueBall.GraphicObject.Mesh.position
-          )
-          .normalize();
-        const force = new this.ammoClone.btVector3(direction.x, 0, direction.z);
-        force.op_mul(this.power);
+        let intersectionPoint = intersects[0].point;
+        this.arrowMeshCueBall.position.set(intersectionPoint.x,0.5,intersectionPoint.z);
+      }
+    }
+  }
 
-        this.CueBall.PhysicsObject.rigidBody.applyCentralImpulse(force);
+  onMouseUp(event) {
+    if (this.isGameRunning && this.noCueBallDragged && event.button !== 2) {
+      if (event.button === 0) this.animationMangeer.stopAnimation();
+
+      this.power = this.animationMangeer.Force;
+      console.log(this.animationMangeer.Force);
+
+      if (this.playerTurn && event.button === 0) {
+        this.hasPlayerTurnChanged = true;
+        this.point.x = (event.clientX / window.innerWidth) * 2 - 1;
+        this.point.y = -(event.clientY / window.innerHeight) * 2 + 1;
+        this.raycaster.setFromCamera(this.point, this.camera);
+
+        const intersects = this.raycaster.intersectObject(
+          this.logicPlane.GraphicObject.Mesh
+        );
+
+        if (intersects.length > 0) {
+          const intersectionPoint = intersects[0].point;
+          const direction = new THREE.Vector3()
+            .subVectors(
+              intersectionPoint,
+              this.CueBall.GraphicObject.Mesh.position
+            )
+            .normalize();
+          const force = new this.ammoClone.btVector3(
+            direction.x,
+            0,
+            direction.z
+          );
+          force.op_mul(this.power);
+
+          this.CueBall.PhysicsObject.rigidBody.applyCentralImpulse(force);
+        }
       }
     }
   }
 
   onMouseDown(event) {
-    this.startClickTime = new Date().getTime();
-    if (this.playerTurn && event.button === 0) {
+    if (this.playerTurn && event.button === 0 && this.isGameRunning && this.noCueBallDragged) {
+      this.animationMangeer.runAnimation();
       this.animationMangeer.runLoop();
     }
+    if(!this.noCueBallDragged && event.button === 0 && this.isGameRunning) {
+      console.log(this.arrowMeshCueBall.position);
+      if(this.arrowMeshCueBall.position.x > -4.3 && this.arrowMeshCueBall.position.x < 4.3) {
+        if(this.arrowMeshCueBall.position.z > -2 && this.arrowMeshCueBall.position.z < 2) {
+          if(!this.checkIfOccupied()) {
+            this.newPositionForCueballSet = true;
+          } else {
+            this.newPositionForCueballSet = false;
+          }
+        }
+      }
+    }
+  }
+
+  checkIfOccupied() {
+    let box = new THREE.Box3().setFromObject(this.rigidBodiesBalls[0]);
+    box.expandByScalar(0.05);
+
+    for(let i = 1; i < this.rigidBodiesBalls.length; i++) {
+        let ballBoundingBox = new THREE.Box3().setFromObject(
+          this.rigidBodiesBalls[i]
+        );
+
+        let collisionDetection = ballBoundingBox.intersectsBox(box);
+        if(collisionDetection) {
+          console.log("collision detected");
+          return true;}
+    }
+
+    return false;
   }
 
   checkCollision() {
@@ -623,20 +719,16 @@ class SceneManager {
             this.rigidBodiesBalls[j].userData.Stripped === true &&
             this.WhichPlayer === 1
           ) {
-            console.log("player one got point");
             this.rigidBodiesBalls[j].userData.pocketedForPlayerOne = true;
             this.playerOneScore += 1;
             this.contentScorePlayerOne.textContent = this.playerOneScore;
-            console.log(this.playerOneScore);
           } else if (
             this.rigidBodiesBalls[j].userData.Stripped === false &&
             this.WhichPlayer === 2
           ) {
-            console.log("player two got point");
             this.rigidBodiesBalls[j].userData.pocketedForPlayerOne = false;
             this.playerTwoScore += 1;
             this.contentScorePlayerTwo.textContent = this.playerTwoScore;
-            console.log(this.playerTwoScore);
           }
 
           if (
@@ -653,23 +745,58 @@ class SceneManager {
             this.rigidBodiesBalls[j].userData.forDeleting = true;
           }
 
-          console.log(7 - this.playerTwoPocketedWrongBalls);
-          console.log(7 - this.playerOnePocketedWrongBalls);
           if (this.rigidBodiesBalls[j].userData.Eight === true) {
             if (this.playerOneScore >= 7 - this.playerTwoPocketedWrongBalls) {
-              document.getElementById("win").style.visibility = "visible";
-              document.getElementById("playerName").textContent = "one";
+              document.getElementById("gameInfo").style.visibility = "visible";
+              document.getElementById("gameText").textContent =
+                "Gracz czerwony wygrywa";
+                this.isGameRunning = false;
+                //
+                document.getElementById("button1").style.visibility = "visible";
+                document.getElementById("button1").textContent = "RESTART";
+                document.getElementById("button1").onclick = function() {
+                location.reload();
+              };
             } else if (
               this.playerTwoScore >=
               7 - this.playerOnePocketedWrongBalls
             ) {
-              document.getElementById("win").style.visibility = "visible";
-              document.getElementById("playerName").textContent = "two";
+              document.getElementById("gameInfo").style.visibility = "visible";
+              document.getElementById("gameText").textContent =
+                "Gracz niebieski wygrywa";
+                this.isGameRunning = false;
+                //
+                document.getElementById("button1").style.visibility = "visible";
+                document.getElementById("button1").textContent = "RESTART";
+                document.getElementById("button1").onclick = function() {
+                location.reload();
+              };
             } else if (
               this.playerOneScore < 7 - this.playerTwoPocketedWrongBalls ||
               this.playerTwoScore < 7 - this.playerOnePocketedWrongBalls
             ) {
-              document.getElementById("gameOver").style.visibility = "visible";
+              this.isGameRunning = false;
+              document.getElementById("gameInfo").style.visibility = "visible";
+              document.getElementById("gameText").style.position = "relative";
+              document.getElementById("gameText").style.top = "-20%";
+              document.getElementById("gameText").style.margin = "10%";
+
+              
+
+              document.getElementById("gameText").textContent = "Game over!";
+              document.getElementById("gameText").innerHTML += "<br>";
+              document.getElementById("gameText").innerHTML += "Gracz ";
+              if(this.WhichPlayer === 1 ) {
+                document.getElementById("gameText").innerHTML += "czerwony";
+              } else {
+                document.getElementById("gameText").innerHTML += "niebieski";
+              }
+              document.getElementById("gameText").innerHTML += " przegrywa";
+              document.getElementById("button1").style.visibility = "visible";
+              document.getElementById("button1").textContent = "RESTART";
+              document.getElementById("button1").onclick = function() {
+              location.reload();
+            };
             }
           }
         }
@@ -708,21 +835,35 @@ class SceneManager {
         if (threeObject.userData.Cueball === true) {
           let ballPosition = threeObject.position;
           if (ballPosition.y < 0.1) {
-            threeObject.position.set(0, 0.2, 0);
+            this.noCueBallDragged = false;
+            this.arrowMeshCueBall.visible = true;
+            this.pocketedCueBall = true;
+          }
+          if(this.pocketedCueBall) {
+            threeObject.position.set(this.arrowMeshCueBall.position.x, 0.2, this.arrowMeshCueBall.position.z);
+            this.pocketedCueBall = false;
+          }
+
+          if(this.newPositionForCueballSet) {
+            threeObject.position.set(this.arrowMeshCueBall.position.x, 0.2, this.arrowMeshCueBall.position.z);
             let transform = new this.ammoClone.btTransform();
             transform.setIdentity();
-            transform.setOrigin(new this.ammoClone.btVector3(0, 0.2, 0));
+            transform.setOrigin(new this.ammoClone.btVector3(this.arrowMeshCueBall.position.x, 0.2, this.arrowMeshCueBall.position.z));
             ammoObject.setWorldTransform(transform);
             ammoObject.setLinearVelocity(new this.ammoClone.btVector3(0, 0, 0));
             ammoObject.setAngularVelocity(
               new this.ammoClone.btVector3(0, 0, 0)
             );
+  
+            this.newPositionForCueballSet = false;
+            this.noCueBallDragged = true;
+            this.arrowMeshCueBall.visible = false;
           }
         }
 
         // pocketed balls for player
         if (threeObject.userData.pocketedForPlayerOne === true) {
-          threeObject.position.set(4.7, 1, this.zforBallsOne);
+          threeObject.position.set(4.7, 0.5, this.zforBallsOne);
           ammoObject.setLinearVelocity(new this.ammoClone.btVector3(0, 0, 0));
           ammoObject.setAngularVelocity(new this.ammoClone.btVector3(0, 0, 0));
           // check for balls to delete
@@ -734,7 +875,7 @@ class SceneManager {
           this.rigidBodies.splice(i, 1);
           this.zforBallsOne -= 0.4;
         } else if (threeObject.userData.pocketedForPlayerOne === false) {
-          threeObject.position.set(-4.7, 1, this.zforBallsTwo);
+          threeObject.position.set(-4.7, 0.5, this.zforBallsTwo);
           ammoObject.setLinearVelocity(new this.ammoClone.btVector3(0, 0, 0));
           ammoObject.setAngularVelocity(new this.ammoClone.btVector3(0, 0, 0));
           for (let j = 0; j < this.rigidBodiesBalls.length; j++) {
@@ -750,45 +891,65 @@ class SceneManager {
   }
 
   update() {
-    // gamelogic
-    if (this.areAllBallsStopped()) {
-      this.playerTurn = true;
-      this.arrowMesh.visible = true;
-    } else {
-      this.playerTurn = false;
-      this.arrowMesh.visible = false;
-    }
-
-    this.meterGroup.position.set(
-      this.CueBall.GraphicObject.Mesh.position.x,
-      0.2,
-      this.CueBall.GraphicObject.Mesh.position.z
-    );
-    this.arrowMesh.position.set(
-      this.CueBall.GraphicObject.Mesh.position.x,
-      0.2,
-      this.CueBall.GraphicObject.Mesh.position.z
-    );
-
-    if (this.playerTurn === true && this.hasPlayerTurnChanged) {
-      this.flagforcheck = true;
-      if (this.WhichPlayer === 1) {
-        this.arrowMaterial.color.set(0x0000ff);
-        this.WhichPlayer = 2;
-      } else {
-        this.arrowMaterial.color.set(0xff0000);
-        this.WhichPlayer = 1;
+    if (this.isGameRunning) {
+      if(!this.noCueBallDragged) {
+        this.arrowMeshCueBall.visible = true;
       }
-      this.hasPlayerTurnChanged = false;
-    }
-    this.controls.update();
-    var delta = this.clock.getDelta();
-    if (this.physicsWorld) this.updatePhysics(delta);
-    this.renderer.render(this.scene, this.camera);
+      
+      if (this.playerTurn === true && this.hasPlayerTurnChanged) {
+        if (this.WhichPlayer === 1) {
+          this.arrowMeshCueBall.material.color.set(0x0000ff);
+        } else {
+          this.arrowMeshCueBall.material.color.set(0xff0000);
+        }
+      }
+      
+      console.log(this.WhichPlayer);
+      if (this.areAllBallsStopped()) {
+        this.playerTurn = true;
+        if(this.noCueBallDragged) {
+          this.arrowMesh.visible = true;
+        }
+      } else {
+        this.playerTurn = false;
+        this.arrowMesh.visible = false;
+      }
+      
+      this.meterGroup.position.set(
+        this.CueBall.GraphicObject.Mesh.position.x,
+        0.2,
+        this.CueBall.GraphicObject.Mesh.position.z
+        );
+        this.arrowMesh.position.set(
+          this.CueBall.GraphicObject.Mesh.position.x,
+        0.2,
+        this.CueBall.GraphicObject.Mesh.position.z
+        );
+        
+        if (this.playerTurn === true && this.hasPlayerTurnChanged) {
+          this.flagforcheck = true;
+          if (this.WhichPlayer === 1) {
+            this.arrowMaterial.color.set(0x0000ff);
+            this.arrowMeshCueBall.material.color.set(0x0000ff);
+            this.WhichPlayer = 2;
+          } else {
+            this.arrowMaterial.color.set(0xff0000);
+            this.arrowMeshCueBall.material.color.set(0xff0000);
+            this.WhichPlayer = 1;
+          }
+          this.hasPlayerTurnChanged = false;
+        }
 
-    if (this.flagforcheck) {
-      this.checkCollision();
+        this.controls.update();
+        var delta = this.clock.getDelta();
+        if (this.physicsWorld) this.updatePhysics(delta);
+        this.renderer.render(this.scene, this.camera);
+        
+        if (this.flagforcheck) {
+          this.checkCollision();
+        }
+      }
     }
   }
-}
-export { SceneManager };
+  export { SceneManager };
+  
